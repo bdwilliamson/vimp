@@ -115,6 +115,14 @@ test_that("Deviance-based variable importance works", {
 
 # test measures of predictiveness ----------------------------------------------
 set.seed(20250828)
+pred_obj <- ROCR::prediction(
+  predictions = full_fitted, labels = y
+)
+ppv_obj <- ROCR::performance(prediction.obj = pred_obj, measure = "ppv")
+npv_obj <- ROCR::performance(prediction.obj = pred_obj, measure = "npv")
+sens_obj <- ROCR::performance(prediction.obj = pred_obj, measure = "sens")
+spec_obj <- ROCR::performance(prediction.obj = pred_obj, measure = "spec")
+cutoff_indx <- which.min(abs(unlist(ppv_obj@x.values) - 0.5))
 test_that("Measures of predictiveness work", {
  auc_lst <- est_predictiveness(full_fitted, y,
                                 type = "auc")
@@ -131,20 +139,28 @@ test_that("Measures of predictiveness work", {
  expect_equal(full_ce, -0.24, tolerance = 0.1, scale = 1)
  full_sens <- est_predictiveness(full_fitted, y,
                                  type = "sens", cutoff = 0.5)$point_est
- expect_equal(full_sens, 0.92, tolerance = 0.1, scale = 1)
+ # expect_equal(full_sens, 0.92, tolerance = 0.1, scale = 1)
+ expect_equal(full_sens, unlist(sens_obj@y.values)[cutoff_indx], tolerance = 0.1, scale = 1)
  full_spec <- est_predictiveness(full_fitted, y,
                                  type = "spec", cutoff = 0.5)$point_est
- expect_equal(full_spec, 0.86, tolerance = 0.1, scale = 1)
+ # expect_equal(full_spec, 0.86, tolerance = 0.1, scale = 1)
+ expect_equal(full_spec, unlist(spec_obj@y.values)[cutoff_indx], tolerance = 0.1, scale = 1)
  full_ppv <- est_predictiveness(full_fitted, y,
                                 type = "ppv", cutoff = 0.5)$point_est
- expect_equal(full_ppv, 0.91, tolerance = 0.1, scale = 1)
+ # expect_equal(full_ppv, 0.91, tolerance = 0.1, scale = 1)
+ expect_equal(full_ppv, unlist(ppv_obj@y.values)[cutoff_indx], tolerance = 0.1, scale = 1)
  full_npv <- est_predictiveness(full_fitted, y,
                                 type = "npv", cutoff = 0.5)$point_est
- expect_equal(full_sens, 0.88, tolerance = 0.1, scale = 1)
+ # expect_equal(full_npv, 0.88, tolerance = 0.1, scale = 1)
+ expect_equal(full_npv, unlist(npv_obj@y.values)[cutoff_indx], tolerance = 0.1, scale = 1)
  fitted_mean <- rep(mean(y), length(y))
+ ppv_obj_mean <- ROCR::performance(prediction.obj = ROCR::prediction(
+   predictions = fitted_mean, labels = y
+ ), measure = "ppv")
+ cutoff_indx_mean <- which.min(abs(unlist(ppv_obj_mean@x.values) - quantile(fitted_mean, 0.95)))
  mean_ppv <- est_predictiveness(fitted_mean, y,
                                 type = "ppv", cutoff = quantile(fitted_mean, 0.95))$point_est
- expect_equal(mean_ppv, 0, tolerance = 0.1, scale = 1)
+ expect_equal(mean_ppv, unlist(ppv_obj_mean@y.values)[cutoff_indx_mean], tolerance = 0.1, scale = 1)
 })
 
 # check against cvAUC ----------------------------------------------------------
