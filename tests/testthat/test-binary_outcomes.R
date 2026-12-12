@@ -1,6 +1,7 @@
 # load required functions and packages
 library("testthat")
 suppressWarnings(library("SuperLearner"))
+library("ROCR")
 
 # generate the data ------------------------------------------------------------
 make_y <- function(b, p) rbinom(b, 1, p)
@@ -153,14 +154,28 @@ test_that("Measures of predictiveness work", {
                                 type = "npv", cutoff = 0.5)$point_est
  # expect_equal(full_npv, 0.88, tolerance = 0.1, scale = 1)
  expect_equal(full_npv, unlist(npv_obj@y.values)[cutoff_indx], tolerance = 0.1, scale = 1)
+ # check what happens when we use the fitted-value mean
  fitted_mean <- rep(mean(y), length(y))
- ppv_obj_mean <- ROCR::performance(prediction.obj = ROCR::prediction(
+ fitted_mean_obj <- ROCR::prediction(
    predictions = fitted_mean, labels = y
- ), measure = "ppv")
+ )
+ ppv_obj_mean <- ROCR::performance(prediction.obj = fitted_mean_obj, measure = "ppv")
+ npv_obj_mean <- ROCR::performance(prediction.obj = fitted_mean_obj, measure = "npv")
+ sens_obj_mean <- ROCR::performance(prediction.obj = fitted_mean_obj, measure = "sens")
+ spec_obj_mean <- ROCR::performance(prediction.obj = fitted_mean_obj, measure = "spec")
  cutoff_indx_mean <- which.min(abs(unlist(ppv_obj_mean@x.values) - quantile(fitted_mean, 0.95)))
  mean_ppv <- est_predictiveness(fitted_mean, y,
                                 type = "ppv", cutoff = quantile(fitted_mean, 0.95))$point_est
  expect_equal(mean_ppv, unlist(ppv_obj_mean@y.values)[cutoff_indx_mean], tolerance = 0.1, scale = 1)
+ mean_npv <- est_predictiveness(fitted_mean, y,
+                                type = "npv", cutoff = quantile(fitted_mean, 0.95))$point_est
+ expect_equal(mean_npv, unlist(npv_obj_mean@y.values)[cutoff_indx_mean], tolerance = 0.1, scale = 1)
+ mean_sens <- est_predictiveness(fitted_mean, y,
+                                type = "sens", cutoff = quantile(fitted_mean, 0.95))$point_est
+ expect_equal(mean_sens, unlist(sens_obj_mean@y.values)[cutoff_indx_mean], tolerance = 0.1, scale = 1)
+ mean_spec <- est_predictiveness(fitted_mean, y,
+                                type = "spec", cutoff = quantile(fitted_mean, 0.95))$point_est
+ expect_equal(mean_spec, unlist(spec_obj_mean@y.values)[cutoff_indx_mean], tolerance = 0.1, scale = 1)
 })
 
 # check against cvAUC ----------------------------------------------------------
